@@ -1,0 +1,396 @@
+/* Main dashboard */
+.dashboard {
+  min-height: 100vh;
+  background: #0b1120;
+  color: #e2e8f0;
+  font-family: Arial, sans-serif;
+  padding: 30px;
+  box-sizing: border-box;
+}
+
+/* Header */
+.dashboard header {
+  text-align: left;
+  margin-bottom: 30px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #334155;
+}
+
+.dashboard h1 {
+  font-size: 32px;
+  color: #38bdf8;
+  margin-bottom: 10px;
+}
+
+.dashboard header p {
+  color: #94a3b8;
+  font-size: 16px;
+}
+
+/* Dashboard layout */
+.dashboard main {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* Dashboard panels */
+.dashboard section {
+  background: #1e293b;
+  padding: 25px;
+  border-radius: 12px;
+  border: 1px solid #334155;
+  text-align: left;
+  min-width: 0;
+}
+
+.dashboard section h2 {
+  color: #f8fafc;
+  font-size: 20px;
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+/* Market scanner */
+.dashboard label {
+  display: block;
+  margin-bottom: 10px;
+  color: #94a3b8;
+}
+
+.dashboard input {
+  background: #0f172a;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 12px;
+  color: white;
+  font-size: 16px;
+  width: 100%;
+  max-width: 300px;
+  box-sizing: border-box;
+  margin-bottom: 15px;
+}
+
+.dashboard input:focus {
+  outline: 2px solid #38bdf8;
+}
+
+.dashboard button {
+  display: block;
+  background: #0284c7;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 12px 24px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.dashboard button:hover {
+  background: #0369a1;
+}
+
+/* Trading modules */
+.dashboard ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.dashboard li {
+  background: #0f172a;
+  padding: 12px 15px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+}
+
+/* System status */
+.dashboard section p {
+  color: #cbd5e1;
+  margin: 12px 0;
+}
+
+/* Responsive layout */
+@media (max-width: 768px) {
+  .dashboard {
+    padding: 15px;
+  }
+
+  .dashboard main {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard h1 {
+    font-size: 26px;
+  }
+}
+
+/* Market data results */
+
+.market-results {
+  margin-top: 25px;
+  padding: 20px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+}
+
+.market-results h3 {
+  color: #38bdf8;
+  margin-top: 0;
+  margin-bottom: 15px;
+}
+
+.market-results p {
+  margin: 10px 0;
+  font-size: 15px;
+}
+
+.dashboard button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Options Chain Panel */
+
+.options-panel {
+  grid-column: 1 / -1;
+}
+
+.options-panel select {
+  display: block;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 16px;
+  margin-bottom: 20px;
+  min-width: 180px;
+}
+
+.option-controls {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.option-controls button[aria-pressed="true"] {
+  background: #0369a1;
+  outline: 2px solid #38bdf8;
+}
+
+/* Options Chain Panel */
+
+.options-panel {
+  grid-column: 1 / -1;
+}
+
+.options-panel select {
+  display: block;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 16px;
+  margin-bottom: 20px;
+  min-width: 180px;
+}
+
+.option-controls {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.option-controls button[aria-pressed="true"] {
+  background: #0369a1;
+  outline: 2px solid #38bdf8;
+}
+
+/* Options Table */
+
+.options-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.options-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 850px;
+  font-size: 14px;
+}
+
+.options-table th {
+  background: #0f172a;
+  color: #94a3b8;
+  text-align: right;
+  padding: 14px;
+  border-bottom: 2px solid #334155;
+  white-space: nowrap;
+}
+
+.options-table td {
+  padding: 12px 14px;
+  text-align: right;
+  border-bottom: 1px solid #334155;
+  white-space: nowrap;
+}
+
+.options-table tbody tr:hover {
+  background: #334155;
+}
+
+.options-table th:first-child,
+.options-table td:first-child {
+  text-align: left;
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+.options-table th:last-child,
+.options-table td:last-child {
+  text-align: center;
+}
+
+/* Strike Distance Filter */
+
+.strike-filter {
+  margin: 20px 0;
+  padding: 15px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+}
+
+.strike-filter label {
+  display: block;
+  margin-bottom: 12px;
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+.strike-filter input[type="range"] {
+  width: 100%;
+  max-width: 400px;
+  cursor: pointer;
+  accent-color: #38bdf8;
+}
+
+/* Minimum Volume Filter */
+
+.volume-filter {
+  margin: 15px 0;
+  padding: 15px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+}
+
+.volume-filter label {
+  display: block;
+  margin-bottom: 12px;
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+.volume-filter input {
+  width: 180px;
+  max-width: 100%;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+/* Minimum Open Interest Filter */
+
+.oi-filter {
+  margin: 15px 0;
+  padding: 15px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+}
+
+.oi-filter label {
+  display: block;
+  margin-bottom: 12px;
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+.oi-filter input {
+  width: 180px;
+  max-width: 100%;
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+/* Valid Quotes Filter */
+
+.quote-filter {
+  margin: 15px 0;
+  padding: 15px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+}
+
+.quote-filter label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #38bdf8;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.quote-filter input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+/* Quote Quality Classification */
+
+.quote-quality {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.quote-quality.missing {
+  background: #7f1d1d;
+  color: #fecaca;
+}
+
+.quote-quality.invalid {
+  background: #991b1b;
+  color: #ffffff;
+}
+
+.quote-quality.wide-spread {
+  background: #78350f;
+  color: #fde68a;
+}
+
+.quote-quality.potentially-usable {
+  background: #064e3b;
+  color: #a7f3d0;
+}
