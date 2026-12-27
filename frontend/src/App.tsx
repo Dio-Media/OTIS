@@ -49,43 +49,6 @@ type OptionChain = {
   source: string
 }
 
-type QuoteQuality =
-  | 'Missing'
-  | 'Invalid'
-  | 'Wide Spread'
-  | 'Potentially Usable'
-
-function classifyQuote(contract: OptionContract): QuoteQuality {
-  const { bid, ask } = contract
-
-  // Missing or zero prices cannot establish a usable two-sided quote.
-  if (
-    bid === null ||
-    ask === null ||
-    !Number.isFinite(bid) ||
-    !Number.isFinite(ask) ||
-    bid === 0 ||
-    ask === 0
-  ) {
-    return 'Missing'
-  }
-
-  // Reject negative or crossed quotes.
-  if (bid < 0 || ask < 0 || ask < bid) {
-    return 'Invalid'
-  }
-
-  // Calculate relative bid/ask spread.
-  const midpoint = (bid + ask) / 2
-  const spreadPercent = ((ask - bid) / midpoint) * 100
-
-  // Initial screening threshold: 10%.
-  if (spreadPercent > 10) {
-    return 'Wide Spread'
-  }
-
-  return 'Potentially Usable'
-}
 
 function App() {
   const [symbol, setSymbol] = useState('SPY')
@@ -201,8 +164,6 @@ function App() {
 const nearMoneyContracts = marketData
   ? [...contracts]
       .filter((contract) => {
-        const quality = classifyQuote(contract)
-
         return (
           contract.strike !== null &&
           Math.abs(contract.strike - marketData.price) <= strikeDistance &&
@@ -210,7 +171,8 @@ const nearMoneyContracts = marketData
           contract.volume >= minVolume &&
           contract.openInterest !== null &&
           contract.openInterest >= minOpenInterest &&
-          (!validQuotesOnly || quality === 'Potentially Usable')
+          (!validQuotesOnly ||
+            contract.quality?.eligibleForStrategy === true)
         )
       })
       .sort((a, b) => a.strike! - b.strike!)
@@ -419,7 +381,7 @@ const nearMoneyContracts = marketData
                     )}
                         {nearMoneyContracts.length > 0 && <tbody>
                         {nearMoneyContracts.map((contract) => {
-                          const quality = classifyQuote(contract)
+                          const quality = contract.quality?.quoteQuality ?? 'Missing'
 
                           const money = (value: number | null) =>
                             value === null ? 'N/A' : `$${value.toFixed(2)}`

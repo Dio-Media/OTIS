@@ -6,6 +6,9 @@ from fastapi import HTTPException
 import pandas as pd
 import math
 from data_quality import validate_contract
+from database import check_postgres, check_redis
+from fastapi.responses import JSONResponse
+
 
 app = FastAPI(
     title="OTIS Trading API",
@@ -231,3 +234,34 @@ def get_options_chain(symbol: str, expiration: str):
             status_code=502,
             detail="Options data provider unavailable"
         )
+    
+@app.get("/api/database/health")
+def database_health():
+    services = {}
+
+    try:
+        services["postgresql"] = (
+            "connected" if check_postgres() else "disconnected"
+        )
+    except Exception:
+        services["postgresql"] = "disconnected"
+
+    try:
+        services["redis"] = (
+            "connected" if check_redis() else "disconnected"
+        )
+    except Exception:
+        services["redis"] = "disconnected"
+
+    healthy = all(
+        status == "connected"
+        for status in services.values()
+    )
+
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={
+            "status": "healthy" if healthy else "unhealthy",
+            "services": services,
+        },
+    )
