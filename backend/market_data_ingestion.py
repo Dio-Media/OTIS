@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from database import engine
 from models import Instrument, OptionContract, OptionQuote
+from uuid import uuid4
 
 
 def clean_decimal(value):
@@ -46,6 +47,7 @@ def ingest_spy_options(limit=10):
     calls = chain.calls.head(limit)
 
     snapshot_time = datetime.now(timezone.utc)
+    collection_id = str(uuid4())
 
     with Session(engine) as session:
         instrument = session.scalar(
@@ -108,6 +110,8 @@ def ingest_spy_options(limit=10):
                     row.get("impliedVolatility")
                 ),
                 quote_quality=quality,
+                source="Yahoo Finance",
+                collection_id=collection_id,
             )
 
             session.add(quote)
@@ -118,6 +122,7 @@ def ingest_spy_options(limit=10):
     print("Expiration:", expiration)
     print("Quotes inserted:", inserted_quotes)
     print("Snapshot time (UTC):", snapshot_time.isoformat())
+    print("Collection ID:", collection_id)
 
 
 if __name__ == "__main__":

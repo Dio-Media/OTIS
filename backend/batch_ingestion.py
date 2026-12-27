@@ -10,6 +10,9 @@ from sqlalchemy.orm import Session
 from database import engine
 from models import Instrument, OptionContract, OptionQuote
 
+from uuid import uuid4
+from data_quality import classify_quote
+
 
 def clean_decimal(value):
     try:
@@ -40,6 +43,7 @@ def ingest_options(symbol="SPY", limit=50):
 
     calls = chain.calls.head(limit)
     snapshot_time = datetime.now(timezone.utc)
+    collection_id = str(uuid4())
 
     symbols = calls["contractSymbol"].tolist()
 
@@ -98,12 +102,8 @@ def ingest_options(symbol="SPY", limit=50):
             bid = clean_decimal(row.get("bid"))
             ask = clean_decimal(row.get("ask"))
 
-            if bid is not None and ask is not None and bid > 0 and ask >= bid:
-                quality = "Valid"
-            elif ask is not None and ask > 0:
-                quality = "Partial"
-            else:
-                quality = "Missing"
+            quality_report = classify_quote(bid, ask)
+            quality = quality_report["quality"]
 
             quotes.append(
                 OptionQuote(
@@ -119,6 +119,7 @@ def ingest_options(symbol="SPY", limit=50):
                     ),
                     quote_quality=quality,
                     source="Yahoo Finance",
+                    collection_id=collection_id,
                 )
             )
 
@@ -131,6 +132,7 @@ def ingest_options(symbol="SPY", limit=50):
     print("New contracts:", len(new_contracts))
     print("Quotes inserted:", len(quotes))
     print("Snapshot time:", snapshot_time.isoformat())
+    print("Collection ID:", collection_id)
 
 
 if __name__ == "__main__":

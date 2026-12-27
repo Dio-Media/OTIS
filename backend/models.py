@@ -51,6 +51,15 @@ class PriceBar(Base):
     low: Mapped[Decimal] = mapped_column(Numeric(18, 6))
     close: Mapped[Decimal] = mapped_column(Numeric(18, 6))
     volume: Mapped[int | None] = mapped_column(BigInteger)
+    
+    __table_args__ = (
+    UniqueConstraint(
+        "instrument_id",
+        "timestamp",
+        "timeframe",
+        name="uq_price_bar",
+    ),
+)
 
 
 

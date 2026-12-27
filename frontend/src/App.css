@@ -394,3 +394,30 @@
   background: #064e3b;
   color: #a7f3d0;
 }
+
+/* Historical market data */
+
+.history-status {
+  display: inline-block;
+  padding: 6px 12px;
+  background: #164e63;
+  color: #a5f3fc;
+  border: 1px solid #0891b2;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dashboard section > button {
+  margin-bottom: 15px;
+}
+
+.quote-quality.valid {
+  background: #064e3b;
+  color: #a7f3d0;
+}
+
+.quote-quality.partial {
+  background: #78350f;
+  color: #fde68a;
+}

@@ -49,6 +49,65 @@ type OptionChain = {
   source: string
 }
 
+type CollectionRecord = {
+  collectionId: string
+  source: string
+  quoteCount: number
+  startedAt: string
+  latestAt: string
+}
+
+type CollectionHistoryResponse = {
+  count: number
+  collections: CollectionRecord[]
+}
+
+type StoredQuote = {
+  contractSymbol: string
+  timestamp: string
+  bid: number | null
+  ask: number | null
+  lastPrice: number | null
+  volume: number | null
+  openInterest: number | null
+  impliedVolatility: number | null
+  quoteQuality: string | null
+  source: string
+  collectionId: string | null
+}
+
+type LatestQuotesResponse = {
+  symbol: string
+  count: number
+  quotes: StoredQuote[]
+}
+
+function formatOptionContract(contractSymbol: string): string {
+  const match = contractSymbol.match(
+    /^(.+)(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/
+  )
+
+  if (!match) return contractSymbol
+
+  const [, ticker, yy, mm, dd, type, strikeRaw] = match
+
+  const expiration = new Date(
+    Date.UTC(2000 + Number(yy), Number(mm) - 1, Number(dd))
+  )
+
+  const strike = Number(strikeRaw) / 1000
+
+  const date = expiration.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
+  return `${ticker} $${strike.toLocaleString()} ${
+    type === 'C' ? 'Call' : 'Put'
+  } · ${date}`
+}
 
 function App() {
   const [symbol, setSymbol] = useState('SPY')
@@ -68,8 +127,13 @@ function App() {
   const [minOpenInterest, setMinOpenInterest] = useState(0)
   const [validQuotesOnly, setValidQuotesOnly] = useState(false)
 
+  const [collections, setCollections] = useState<CollectionRecord[]>([])
+  const [collectionsLoading, setCollectionsLoading] = useState(false)
+  const [collectionsError, setCollectionsError] = useState('')
 
-
+  const [storedQuotes, setStoredQuotes] = useState<StoredQuote[]>([])
+  const [storedQuotesLoading, setStoredQuotesLoading] = useState(false)
+  const [storedQuotesError, setStoredQuotesError] = useState('')
 
   useEffect(() => {
     const checkBackend = async () => {
@@ -177,6 +241,62 @@ const nearMoneyContracts = marketData
       })
       .sort((a, b) => a.strike! - b.strike!)
   : []
+
+  const loadCollections = async () => {
+  setCollectionsLoading(true)
+  setCollectionsError('')
+
+  try {
+    const response = await fetch(
+      `${API}/api/history/collections?limit=50`
+    )
+
+    if (!response.ok) {
+      throw new Error('Unable to retrieve collection history.')
+    }
+
+    const data: CollectionHistoryResponse = await response.json()
+    setCollections(data.collections)
+  } catch (err) {
+    setCollectionsError(
+      err instanceof Error ? err.message : 'Unexpected error'
+    )
+  } finally {
+    setCollectionsLoading(false)
+  }
+}
+
+const loadStoredQuotes = async () => {
+  const ticker = symbol.trim().toUpperCase()
+
+  if (!/^[A-Z0-9.^=-]{1,20}$/.test(ticker)) {
+    setStoredQuotesError('Enter a valid ticker symbol.')
+    return
+  }
+
+  setStoredQuotesLoading(true)
+  setStoredQuotesError('')
+  setStoredQuotes([])
+
+  try {
+    const response = await fetch(
+      `${API}/api/history/options/${encodeURIComponent(ticker)}/latest?limit=50`
+    )
+
+    if (!response.ok) {
+      throw new Error('Unable to retrieve stored quotes.')
+    }
+
+    const data: LatestQuotesResponse = await response.json()
+    setStoredQuotes(data.quotes)
+  } catch (err) {
+    setStoredQuotesError(
+      err instanceof Error ? err.message : 'Unexpected error'
+    )
+  } finally {
+    setStoredQuotesLoading(false)
+  }
+}
 
   return (
     <div className="dashboard">
@@ -420,6 +540,137 @@ const nearMoneyContracts = marketData
                 </>
               )}
             </>
+          )}
+        </section>
+        <section className="options-panel">
+            <h2>Latest Stored Options Quotes</h2>
+
+            <p>
+              Most recently recorded options quotes from PostgreSQL.
+              These are historical snapshots, not live prices.
+            </p>
+
+            <button
+              onClick={loadStoredQuotes}
+              disabled={storedQuotesLoading}
+            >
+              {storedQuotesLoading ? 'Loading...' : 'Load Stored Quotes'}
+            </button>
+
+            {storedQuotesError && (
+              <p role="alert" style={{ color: '#f87171' }}>
+                {storedQuotesError}
+              </p>
+            )}
+
+            {storedQuotes.length > 0 && (
+              <div className="options-table-wrapper">
+                <table className="options-table">
+                  <thead>
+                    <tr>
+                      <th>Contract</th>
+                      <th>Last</th>
+                      <th>Bid</th>
+                      <th>Ask</th>
+                      <th>Volume</th>
+                      <th>Quality</th>
+                      <th>Recorded</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {storedQuotes.map((quote) => (
+                      <tr key={quote.contractSymbol}>
+                        <td>{formatOptionContract(quote.contractSymbol)}</td>
+                        <td>{quote.lastPrice == null ? 'N/A' : `$${quote.lastPrice.toFixed(2)}`}</td>
+                        <td>{quote.bid == null ? 'N/A' : `$${quote.bid.toFixed(2)}`}</td>
+                        <td>{quote.ask == null ? 'N/A' : `$${quote.ask.toFixed(2)}`}</td>
+                        <td>{quote.volume?.toLocaleString() ?? 'N/A'}</td>
+                        <td>
+                          <span
+                            className={`quote-quality ${
+                              quote.quoteQuality?.toLowerCase().replace(/\s+/g, '-') ?? 'missing'
+                            }`}
+                          >
+                            {quote.quoteQuality ?? 'Unknown'}
+                          </span>
+                        </td>
+                        <td>
+                          {new Date(quote.timestamp).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {!storedQuotesLoading &&
+              storedQuotes.length === 0 &&
+              !storedQuotesError && (
+                <p>No stored quotes loaded yet.</p>
+              )}
+          </section>
+        <section className="options-panel">
+          <h2>Market Data History</h2>
+
+          <p>
+            Review previously collected market data.
+            Historical records are not live market quotes.
+          </p>
+
+          <button
+            onClick={loadCollections}
+            disabled={collectionsLoading}
+          >
+            {collectionsLoading ? 'Refreshing...' : 'Refresh History'}
+          </button>
+
+          {collectionsError && (
+            <p role="alert" style={{ color: '#f87171' }}>
+              {collectionsError}
+            </p>
+          )}
+
+          {collections.length > 0 && (
+            <div className="options-table-wrapper">
+              <table className="options-table">
+                <thead>
+                  <tr>
+                    <th>Data Provider</th>
+                    <th>Records</th>
+                    <th>Last Updated</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {collections.map((collection) => (
+                    <tr key={collection.collectionId}>
+                      <td>{collection.source}</td>
+
+                      <td>{collection.quoteCount.toLocaleString()}</td>
+
+                      <td>
+                        {new Date(collection.latestAt).toLocaleString(
+                          undefined,
+                          {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          }
+                        )}
+                      </td>
+
+                      <td>
+                        <span className="history-status">
+                          Stored
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 

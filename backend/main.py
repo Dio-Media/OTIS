@@ -8,7 +8,14 @@ import math
 from data_quality import validate_contract
 from database import check_postgres, check_redis
 from fastapi.responses import JSONResponse
+from datetime import datetime
+from fastapi import Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from database import engine
+from models import Instrument, OptionContract, OptionQuote
+from sqlalchemy import func
 
 app = FastAPI(
     title="OTIS Trading API",
@@ -265,3 +272,227 @@ def database_health():
             "services": services,
         },
     )
+
+@app.get("/api/history/options/{symbol}")
+def get_historical_options(
+    symbol: str,
+    contract_symbol: str | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    limit: int = Query(default=100, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+):
+    symbol = symbol.strip().upper()
+
+    if not re.fullmatch(r"[A-Z0-9.^=-]{1,20}", symbol):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid ticker symbol"
+        )
+
+    if start and end and start > end:
+        raise HTTPException(
+            status_code=400,
+            detail="Start must be before end"
+        )
+
+    with Session(engine) as session:
+        statement = (
+            select(OptionQuote, OptionContract)
+            .join(
+                OptionContract,
+                OptionQuote.contract_id == OptionContract.id
+            )
+            .join(
+                Instrument,
+                OptionContract.instrument_id == Instrument.id
+            )
+            .where(Instrument.symbol == symbol)
+        )
+
+        if contract_symbol:
+            statement = statement.where(
+                OptionContract.contract_symbol == contract_symbol
+            )
+
+        if start:
+            statement = statement.where(
+                OptionQuote.timestamp >= start
+            )
+
+        if end:
+            statement = statement.where(
+                OptionQuote.timestamp <= end
+            )
+
+        statement = (
+            statement
+            .order_by(
+                OptionQuote.timestamp.desc(),
+                OptionQuote.id.desc()
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+
+        results = session.execute(statement).all()
+
+        quotes = []
+
+        for quote, contract in results:
+            quotes.append({
+                "contractSymbol": contract.contract_symbol,
+                "timestamp": quote.timestamp.isoformat(),
+                "bid": float(quote.bid) if quote.bid is not None else None,
+                "ask": float(quote.ask) if quote.ask is not None else None,
+                "lastPrice": (
+                    float(quote.last_price)
+                    if quote.last_price is not None
+                    else None
+                ),
+                "volume": quote.volume,
+                "openInterest": quote.open_interest,
+                "impliedVolatility": (
+                    float(quote.implied_volatility)
+                    if quote.implied_volatility is not None
+                    else None
+                ),
+                "quoteQuality": quote.quote_quality,
+                "source": quote.source,
+                "collectionId": quote.collection_id,
+            })
+
+    return {
+        "symbol": symbol,
+        "count": len(quotes),
+        "limit": limit,
+        "offset": offset,
+        "quotes": quotes,
+    }
+
+@app.get("/api/history/collections")
+def get_collection_history(
+    limit: int = Query(default=50, ge=1, le=500)
+):
+    with Session(engine) as session:
+        statement = (
+            select(
+                OptionQuote.collection_id,
+                OptionQuote.source,
+                func.count(OptionQuote.id).label("quote_count"),
+                func.min(OptionQuote.timestamp).label("started_at"),
+                func.max(OptionQuote.timestamp).label("latest_at"),
+            )
+            .where(OptionQuote.collection_id.is_not(None))
+            .group_by(
+                OptionQuote.collection_id,
+                OptionQuote.source,
+            )
+            .order_by(func.max(OptionQuote.timestamp).desc())
+            .limit(limit)
+        )
+
+        rows = session.execute(statement).all()
+
+        collections = [
+            {
+                "collectionId": row.collection_id,
+                "source": row.source,
+                "quoteCount": row.quote_count,
+                "startedAt": row.started_at.isoformat(),
+                "latestAt": row.latest_at.isoformat(),
+            }
+            for row in rows
+        ]
+
+    return {
+        "count": len(collections),
+        "collections": collections,
+    }
+
+@app.get("/api/history/options/{symbol}/latest")
+def get_latest_stored_options(
+    symbol: str,
+    limit: int = Query(default=100, ge=1, le=1000),
+):
+    symbol = symbol.strip().upper()
+
+    if not re.fullmatch(r"[A-Z0-9.^=-]{1,20}", symbol):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid ticker symbol"
+        )
+
+    with Session(engine) as session:
+        ranked_quotes = (
+            select(
+                OptionQuote.id.label("quote_id"),
+                OptionQuote.contract_id,
+                func.row_number().over(
+                    partition_by=OptionQuote.contract_id,
+                    order_by=(
+                        OptionQuote.timestamp.desc(),
+                        OptionQuote.id.desc(),
+                    ),
+                ).label("row_number"),
+            )
+            .subquery()
+        )
+
+        statement = (
+            select(OptionQuote, OptionContract)
+            .join(
+                ranked_quotes,
+                OptionQuote.id == ranked_quotes.c.quote_id,
+            )
+            .join(
+                OptionContract,
+                OptionQuote.contract_id == OptionContract.id,
+            )
+            .join(
+                Instrument,
+                OptionContract.instrument_id == Instrument.id,
+            )
+            .where(
+                Instrument.symbol == symbol,
+                ranked_quotes.c.row_number == 1,
+            )
+            .order_by(
+                OptionQuote.timestamp.desc(),
+                OptionQuote.id.desc(),
+            )
+            .limit(limit)
+        )
+
+        rows = session.execute(statement).all()
+
+        quotes = []
+
+        for quote, contract in rows:
+            quotes.append({
+                "contractSymbol": contract.contract_symbol,
+                "timestamp": quote.timestamp.isoformat(),
+                "bid": float(quote.bid) if quote.bid is not None else None,
+                "ask": float(quote.ask) if quote.ask is not None else None,
+                "lastPrice": (
+                    float(quote.last_price)
+                    if quote.last_price is not None
+                    else None
+                ),
+                "volume": quote.volume,
+                "openInterest": quote.open_interest,
+                "impliedVolatility": (
+                    float(quote.implied_volatility)
+                    if quote.implied_volatility is not None
+                    else None
+                ),
+                "quoteQuality": quote.quote_quality,
+                "source": quote.source,
+                "collectionId": quote.collection_id,
+            })
+
+    return {
+        "symbol": symbol,
+        "count": len(quotes),
+        "quotes": quotes,
+    }
