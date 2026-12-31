@@ -97,7 +97,7 @@ def validate_contract(contract: dict):
         warnings.append("Invalid negative trading volume")
 
     if open_interest is None:
-        warnings.append("interest")
+        warnings.append("Missing open interest")
     elif open_interest < 0:
         warnings.append("Invalid negative open interest")
 

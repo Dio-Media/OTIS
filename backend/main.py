@@ -16,6 +16,16 @@ from sqlalchemy.orm import Session
 from database import engine
 from models import Instrument, OptionContract, OptionQuote
 from sqlalchemy import func
+from datetime import date
+
+CANDLE_PERIODS = {
+    "1m": {"1d", "5d"},
+    "5m": {"1d", "5d", "1mo"},
+    "15m": {"1d", "5d", "1mo"},
+    "1h": {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y"},
+    "1d": {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y"},
+    "1wk": {"1mo", "3mo", "6mo", "1y", "2y", "5y"},
+}
 
 app = FastAPI(
     title="OTIS Trading API",
@@ -137,7 +147,84 @@ def get_option_expirations(symbol: str):
             detail="Options data provider unavailable"
         )
 
-from datetime import date
+@app.get("/api/market/{symbol}/candles")
+def get_market_candles(
+    symbol: str,
+    period: str = "6mo",
+    interval: str = "1d",
+):
+    symbol = symbol.strip().upper()
+
+    if not re.fullmatch(r"[A-Z0-9.^=-]{1,20}", symbol):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid ticker symbol"
+        )
+
+    if period not in CANDLE_PERIODS.get(interval, set()):
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported period and interval combination"
+        )
+
+    try:
+        history = yf.Ticker(symbol).history(
+            period=period,
+            interval=interval
+        )
+
+        # Skip incomplete rows, which would break the chart and the JSON
+        if not history.empty:
+            history = history.dropna(
+                subset=["Open", "High", "Low", "Close"]
+            ).sort_index()
+
+        if history.empty:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No candle data found for {symbol}"
+            )
+
+        intraday = interval in {"1m", "5m", "15m", "1h"}
+        candles = []
+
+        for timestamp, row in history.iterrows():
+            candles.append({
+                # Lightweight Charts time: UNIX seconds or YYYY-MM-DD
+                "time": (
+                    int(timestamp.timestamp())
+                    if intraday
+                    else timestamp.date().isoformat()
+                ),
+                "open": round(float(row["Open"]), 2),
+                "high": round(float(row["High"]), 2),
+                "low": round(float(row["Low"]), 2),
+                "close": round(float(row["Close"]), 2),
+                "volume": (
+                    int(row["Volume"])
+                    if not pd.isna(row["Volume"])
+                    else None
+                ),
+            })
+
+        return {
+            "symbol": symbol,
+            "period": period,
+            "interval": interval,
+            "count": len(candles),
+            "candles": candles,
+            "source": "Yahoo Finance"
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print(f"Candle data error for {symbol}: {error}")
+        raise HTTPException(
+            status_code=502,
+            detail="Market data provider unavailable"
+        )
 
 @app.get("/api/options/{symbol}/chain")
 def get_options_chain(symbol: str, expiration: str):

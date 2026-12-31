@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import TradingChart from './TradingChart'
 
 const API = 'http://127.0.0.1:8000'
 
@@ -34,6 +35,7 @@ type OptionContract = {
     | 'Invalid'
     | 'Wide Spread'
     | 'Potentially Usable'
+    | 'Valid'
     spreadPercent: number | null
     quoteReason: string
     warnings: string[]
@@ -82,6 +84,37 @@ type LatestQuotesResponse = {
   quotes: StoredQuote[]
 }
 
+function getQuoteAge(timestamp: string): string {
+  const recordedAt = new Date(timestamp).getTime()
+  const now = Date.now()
+
+  if (!Number.isFinite(recordedAt)) {
+    return 'Unknown'
+  }
+
+  const ageSeconds = Math.max(0, Math.floor((now - recordedAt) / 1000))
+
+  if (ageSeconds < 60) {
+    return `${ageSeconds}s ago`
+  }
+
+  const ageMinutes = Math.floor(ageSeconds / 60)
+
+  if (ageMinutes < 60) {
+    return `${ageMinutes}m ago`
+  }
+
+  const ageHours = Math.floor(ageMinutes / 60)
+
+  if (ageHours < 24) {
+    return `${ageHours}h ago`
+  }
+
+  const ageDays = Math.floor(ageHours / 24)
+
+  return `${ageDays}d ago`
+}
+
 function formatOptionContract(contractSymbol: string): string {
   const match = contractSymbol.match(
     /^(.+)(\d{2})(\d{2})(\d{2})([CP])(\d{8})$/
@@ -111,6 +144,7 @@ function formatOptionContract(contractSymbol: string): string {
 
 function App() {
   const [symbol, setSymbol] = useState('SPY')
+  const [chartSymbol, setChartSymbol] = useState('SPY')
   const [backendStatus, setBackendStatus] = useState('Checking...')
   const [marketData, setMarketData] = useState<MarketData | null>(null)
   const [loading, setLoading] = useState(false)
@@ -180,6 +214,7 @@ function App() {
 
       const market: MarketData = await marketResponse.json()
       setMarketData(market)
+      setChartSymbol(market.symbol)
 
       if (expirationResponse.ok) {
         const expirationData = await expirationResponse.json()
@@ -236,7 +271,7 @@ const nearMoneyContracts = marketData
           contract.openInterest !== null &&
           contract.openInterest >= minOpenInterest &&
           (!validQuotesOnly ||
-            contract.quality?.eligibleForStrategy === true)
+            contract.quality?.quoteQuality === 'Potentially Usable')
         )
       })
       .sort((a, b) => a.strike! - b.strike!)
@@ -350,6 +385,8 @@ const loadStoredQuotes = async () => {
             <li>AI Analysis</li>
           </ul>
         </section>
+        
+        <TradingChart symbol={chartSymbol} />
 
         <section className="options-panel">
           <h2>Options Chain</h2>
@@ -575,12 +612,13 @@ const loadStoredQuotes = async () => {
                       <th>Volume</th>
                       <th>Quality</th>
                       <th>Recorded</th>
+                      <th>Age</th>
                     </tr>
                   </thead>
 
                   <tbody>
-                    {storedQuotes.map((quote) => (
-                      <tr key={quote.contractSymbol}>
+                    {storedQuotes.map((quote, index) => (
+                      <tr key={`${quote.contractSymbol}-${quote.timestamp}-${index}`}>
                         <td>{formatOptionContract(quote.contractSymbol)}</td>
                         <td>{quote.lastPrice == null ? 'N/A' : `$${quote.lastPrice.toFixed(2)}`}</td>
                         <td>{quote.bid == null ? 'N/A' : `$${quote.bid.toFixed(2)}`}</td>
@@ -597,6 +635,9 @@ const loadStoredQuotes = async () => {
                         </td>
                         <td>
                           {new Date(quote.timestamp).toLocaleString()}
+                        </td>
+                        <td>
+                          {getQuoteAge(quote.timestamp)}
                         </td>
                       </tr>
                     ))}
